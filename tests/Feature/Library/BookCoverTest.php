@@ -126,14 +126,14 @@ class BookCoverTest extends TestCase
         $this->assertSame('https://covers.openlibrary.org/b/id/1-L.jpg', $book->fresh()->cover_url);
     }
 
-    public function test_deleting_a_book_deletes_its_cover(): void
+    public function test_archiving_a_book_keeps_its_cover_for_a_restore(): void
     {
         $this->actingAs($this->librarian)
             ->post('/books', $this->newBook(['cover' => $this->picture('atlantis.jpg')]));
 
         $this->actingAs($this->librarian)->delete('/books/'.Book::first()->id);
 
-        $this->assertSame(0, BookCover::count());
+        $this->assertSame(1, BookCover::count());
     }
 
     public function test_a_missing_cover_is_a_404(): void

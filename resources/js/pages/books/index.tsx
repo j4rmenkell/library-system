@@ -12,7 +12,7 @@ import { PageBody, PageHeader } from '@/components/library/page-header';
 import { Pagination } from '@/components/library/pagination';
 import { StatusMarker } from '@/components/library/status-marker';
 import { Button } from '@/components/ui/button';
-import { create, destroy, edit, index } from '@/routes/books';
+import { archived, create, destroy, edit, index } from '@/routes/books';
 import type { Book, Category, Paginated } from '@/types';
 import { LIMITS } from '@/lib/limits';
 
@@ -27,7 +27,7 @@ export default function BooksIndex({
     categories: Category[];
     filters: Filters;
 }) {
-    const [deleting, setDeleting] = useState<Book | null>(null);
+    const [archiving, setArchiving] = useState<Book | null>(null);
 
     return (
         <>
@@ -37,9 +37,18 @@ export default function BooksIndex({
                     title="Books"
                     description={`${books.total} in the collection.`}
                     actions={
-                        <Button asChild className={capsButton}>
-                            <Link href={create()}>Add a book</Link>
-                        </Button>
+                        <>
+                            <Button
+                                asChild
+                                variant="outline"
+                                className={capsButton}
+                            >
+                                <Link href={archived()}>Archive</Link>
+                            </Button>
+                            <Button asChild className={capsButton}>
+                                <Link href={create()}>Add a book</Link>
+                            </Button>
+                        </>
                     }
                 />
 
@@ -57,7 +66,7 @@ export default function BooksIndex({
                         name="search"
                         maxLength={LIMITS.search}
                         type="search"
-                        placeholder="Title, author or ISBN"
+                        placeholder="Title, author, category or ISBN"
                         defaultValue={filters.search}
                         className="flex-[1_1_260px]"
                     />
@@ -136,7 +145,7 @@ export default function BooksIndex({
                                 <Td className="whitespace-nowrap text-bone-soft tabular-nums">
                                     {book.isbn}
                                 </Td>
-                                <Td>{book.category?.name}</Td>
+                                <Td>{book.category_name}</Td>
                                 <Td className="text-bone-soft">
                                     {book.publication_year ?? '—'}
                                 </Td>
@@ -154,10 +163,10 @@ export default function BooksIndex({
                                     </Link>
                                     <button
                                         type="button"
-                                        onClick={() => setDeleting(book)}
+                                        onClick={() => setArchiving(book)}
                                         className="ml-4 text-status-overdue"
                                     >
-                                        Delete
+                                        Archive
                                     </button>
                                 </Td>
                             </tr>
@@ -169,15 +178,15 @@ export default function BooksIndex({
             </PageBody>
 
             <ConfirmDialog
-                open={deleting !== null}
-                onOpenChange={(open) => !open && setDeleting(null)}
-                title={`Delete ${deleting?.title}?`}
-                description="Books with borrowing history can't be deleted, so their records stay intact."
-                confirmLabel="Delete book"
+                open={archiving !== null}
+                onOpenChange={(open) => !open && setArchiving(null)}
+                title={`Archive ${archiving?.title}?`}
+                description="It leaves the shelf and the catalog, but its borrowing history stays. You can restore it from the Archive any time."
+                confirmLabel="Archive book"
                 onConfirm={() =>
-                    deleting &&
-                    router.delete(destroy.url(deleting.id), {
-                        onFinish: () => setDeleting(null),
+                    archiving &&
+                    router.delete(destroy.url(archiving.id), {
+                        onFinish: () => setArchiving(null),
                     })
                 }
             />

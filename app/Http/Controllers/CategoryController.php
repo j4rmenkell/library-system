@@ -63,6 +63,11 @@ class CategoryController extends Controller
             return back()->with('error', "{$category->name} still has books, so it can't be deleted.");
         }
 
+        // archived books still belong to it, and they can be restored
+        if ($category->books()->onlyTrashed()->exists()) {
+            return back()->with('error', "{$category->name} has books in the archive, so it can't be deleted.");
+        }
+
         $category->delete();
 
         Log::create(['user_id' => auth()->id(), 'action' => "Deleted category {$category->name}"]);

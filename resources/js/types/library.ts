@@ -27,6 +27,10 @@ export type Book = {
     // Built by the Book model from cover_path; null when there is no cover
     cover_url: string | null;
     category?: Category;
+    // From the JOIN with categories in BookController
+    category_name?: string | null;
+    // Filled in when the book is archived (soft deleted)
+    deleted_at?: string | null;
     created_at: string;
     updated_at: string;
 };

@@ -41,7 +41,8 @@ class Borrowing extends Model
     /** @return BelongsTo<Book, $this> */
     public function book(): BelongsTo
     {
-        return $this->belongsTo(Book::class);
+        // archived books still show up in the borrowing history
+        return $this->belongsTo(Book::class)->withTrashed();
     }
 
     /** @return BelongsTo<Member, $this> */

@@ -9,11 +9,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Book extends Model
 {
     /** @use HasFactory<BookFactory> */
     use HasFactory;
+
+    // delete() only sets deleted_at, so a book can be archived and restored
+    use SoftDeletes;
 
     protected $fillable = [
         'category_id',

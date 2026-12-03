@@ -40,6 +40,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Librarians and admins run the library
     Route::middleware('role:admin,librarian')->group(function () {
         Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+        // Soft delete: archived books, and bringing one back
+        Route::get('books/archived', [BookController::class, 'archived'])->name('books.archived');
+        Route::patch('books/{id}/restore', [BookController::class, 'restore'])->name('books.restore');
         Route::resource('books', BookController::class)->except(['show']);
         Route::resource('members', MemberController::class)->except(['destroy']);
 

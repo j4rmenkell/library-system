@@ -26,9 +26,12 @@ class BookController extends Controller
             'status' => 'nullable|in:available,borrowed',
         ]);
 
-        $query = Book::with('category')->orderBy('title');
+        // JOIN the categories table, so each book comes with its category's name
+        $query = Book::select('books.*', 'categories.name as category_name')
+            ->leftJoin('categories', 'categories.id', '=', 'books.category_id')
+            ->orderBy('books.title');
 
-        // search by title, author or ISBN
+        // search by title, author, category or ISBN
         if ($request->search) {
             $search = $request->search;
 
@@ -36,23 +39,25 @@ class BookController extends Controller
             $digits = preg_replace('/[^0-9Xx]/', '', $search);
 
             // whereLike ignores upper/lower case, even on Postgres
+            // "books." in front, because both tables are in the query now
             $query->where(function ($q) use ($search, $digits) {
-                $q->whereLike('title', "%{$search}%")
-                    ->orWhereLike('author', "%{$search}%");
+                $q->whereLike('books.title', "%{$search}%")
+                    ->orWhereLike('books.author', "%{$search}%")
+                    ->orWhereLike('categories.name', "%{$search}%");
 
                 // only check the ISBN if there are digits, or else '%%' matches every book
                 if ($digits !== '') {
-                    $q->orWhereLike('isbn', "%{$digits}%");
+                    $q->orWhereLike('books.isbn', "%{$digits}%");
                 }
             });
         }
 
         if ($request->category) {
-            $query->where('category_id', $request->category);
+            $query->where('books.category_id', $request->category);
         }
 
         if ($request->status) {
-            $query->where('availability_status', $request->status);
+            $query->where('books.availability_status', $request->status);
         }
 
         // withQueryString keeps the search in the page links
@@ -143,21 +148,61 @@ class BookController extends Controller
         return redirect()->route('books.index')->with('success', 'Book updated.');
     }
 
-    // delete a book
+    // archive a book (soft delete: the row stays, deleted_at gets the date)
     public function destroy(string $id): RedirectResponse
     {
         $book = Book::findOrFail($id);
 
-        // deleting it would erase the readers' borrowing history, so I block it
-        if ($book->borrowings()->exists()) {
-            return back()->with('error', "{$book->title} has borrowing history, so it can't be deleted.");
+        // a book someone has or asked for has to come back first
+        if ($book->borrowings()->whereIn('status', ['pending', 'borrowed'])->exists()) {
+            return back()->with('error', "{$book->title} is out on loan or requested, so it can't be archived yet.");
         }
 
         $book->delete();
 
-        Log::create(['user_id' => auth()->id(), 'action' => "Deleted book {$book->title}"]);
+        Log::create(['user_id' => auth()->id(), 'action' => "Archived book {$book->title}"]);
 
-        return redirect()->route('books.index')->with('success', 'Book deleted.');
+        return redirect()->route('books.index')->with('success', "{$book->title} was moved to the archive.");
+    }
+
+    // show the archived (soft deleted) books
+    public function archived(Request $request): Response
+    {
+        $request->validate([
+            'search' => 'nullable|string|max:100',
+        ]);
+
+        // onlyTrashed() = only the rows where deleted_at is filled in
+        $query = Book::onlyTrashed()
+            ->select('books.*', 'categories.name as category_name')
+            ->leftJoin('categories', 'categories.id', '=', 'books.category_id')
+            ->orderByDesc('books.deleted_at');
+
+        if ($request->search) {
+            $search = $request->search;
+
+            $query->where(function ($q) use ($search) {
+                $q->whereLike('books.title', "%{$search}%")
+                    ->orWhereLike('books.author', "%{$search}%")
+                    ->orWhereLike('categories.name', "%{$search}%");
+            });
+        }
+
+        $books = $query->paginate(10)->withQueryString();
+        $filters = $request->only(['search']);
+
+        return Inertia::render('books/archived', compact('books', 'filters'));
+    }
+
+    // bring an archived book back to the shelf
+    public function restore(string $id): RedirectResponse
+    {
+        $book = Book::onlyTrashed()->findOrFail($id);
+        $book->restore();
+
+        Log::create(['user_id' => auth()->id(), 'action' => "Restored book {$book->title}"]);
+
+        return redirect()->route('books.archived')->with('success', "{$book->title} is back on the shelf.");
     }
 
     // send an uploaded cover to the browser (anyone can see covers, even guests)
@@ -198,7 +243,7 @@ class BookController extends Controller
     {
         return [
             'isbn.regex' => 'An ISBN has 10 or 13 digits. Check the number on the back cover.',
-            'isbn.unique' => 'This ISBN is already in the catalog.',
+            'isbn.unique' => 'This ISBN is already in the catalog or the archive.',
             'cover.image' => 'The cover has to be a picture: JPG, PNG or WebP.',
             'cover.mimes' => 'The cover has to be a picture: JPG, PNG or WebP.',
             'cover.max' => 'The cover can be at most 2 MB.',

@@ -82,16 +82,18 @@ class CatalogManagementTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('books.total', 1)->where('books.data.0.title', 'Mythos'));
     }
 
-    public function test_a_book_with_history_cannot_be_deleted(): void
+    public function test_a_book_out_on_loan_cannot_be_archived(): void
     {
-        $withHistory = Borrowing::factory()->returned()->create()->book;
-        $unused = Book::factory()->create();
+        $onLoan = Borrowing::factory()->create(['status' => 'borrowed'])->book;
+        $returned = Borrowing::factory()->returned()->create()->book;
 
-        $this->actingAs($this->librarian)->delete("/books/{$withHistory->id}");
-        $this->actingAs($this->librarian)->delete("/books/{$unused->id}");
+        $this->actingAs($this->librarian)->delete("/books/{$onLoan->id}")->assertSessionHas('error');
+        $this->actingAs($this->librarian)->delete("/books/{$returned->id}");
 
-        $this->assertModelExists($withHistory);
-        $this->assertModelMissing($unused);
+        $this->assertNotSoftDeleted($onLoan);
+        // archived, not erased: the row and its history are still there
+        $this->assertSoftDeleted($returned);
+        $this->assertSame(1, $returned->borrowings()->count());
     }
 
     public function test_walk_in_members_can_be_registered(): void
