@@ -67,4 +67,21 @@ return [
 
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | History Encryption
+    |--------------------------------------------------------------------------
+    |
+    | Inertia saves each page's data in the browser history so Back is fast.
+    | Encrypting it means LogoutResponse can make those saved pages unreadable,
+    | so a logged-out user can't press Back to see the dashboard again.
+    |
+    */
+
+    'history' => [
+
+        'encrypt' => (bool) env('INERTIA_ENCRYPT_HISTORY', true),
+
+    ],
+
 ];
